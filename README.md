@@ -1,5 +1,7 @@
 # not_android_menu
 
+[Guide (ES)](docs/Guia.md) · [Changes (ES)](docs/Cambios.md)
+
 > **Language:** English | [Español](README.es.md)
 
 Touch-friendly clickable **PlayerTextDraw** menus for **SA-MP** and **open.mp**, tailored for Android / mobile clients (and fully usable on PC).
@@ -48,3 +50,7 @@ public OnSelectMenuClick(playerid, buttonid, bool:cancelled)
 ## License
 
 Released under the [MIT License](LICENSE).
+
+## Configuration and compatibility
+
+By default setters take text and your script defines the callbacks. Include y_va and define NAMENU_USE_VA for formatting. Define NAMENU_HOOK_CALLBACKS for base y_hooks callbacks. Hiding an inactive panel leaves the cursor alone. Reopening the current panel preserves its contents.

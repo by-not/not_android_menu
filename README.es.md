@@ -1,5 +1,7 @@
 # not_android_menu
 
+[Guía de uso](docs/Guia.md) · [Cambios frente a la versión anterior](docs/Cambios.md)
+
 > **Idioma:** [English](README.md) | Español
 
 Menús clickeables mediante **PlayerTextDraws** pensados para jugadores de **SA-MP Android / móvil** (totalmente funcionales también en PC) para **SA-MP** y **open.mp**.
@@ -48,3 +50,7 @@ public OnSelectMenuClick(playerid, buttonid, bool:cancelled)
 ## Licencia
 
 Distribuido bajo la [Licencia MIT](LICENSE).
+
+## Configuración y compatibilidad
+
+Por defecto los setters aceptan texto y los callbacks se definen en tu script. Para utilizar argumentos de formato, incluye y_va y define NAMENU_USE_VA. Con NAMENU_HOOK_CALLBACKS se añaden implementaciones base para y_hooks. No declares callbacks públicos duplicados en ese modo. Cerrar el panel equivocado devuelve false y conserva el cursor. Volver a mostrar el mismo panel reactiva el cursor y conserva sus valores.

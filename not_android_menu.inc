@@ -1,63 +1,102 @@
 /*
 	=====================================================
-	NOT_ANDROID_MENU.INC - Touch-Friendly Android Menus
+	NOT_ANDROID_MENU.INC - Menús Android via TextDraw
 	=====================================================
-	Author: not
-	Version: 1.1
-	Date: 2026
-	License: MIT
+	Autor: not
+	Versión: 2.0
+	Fecha: Marzo 2026
 
-	DESCRIPTION:
-	Clickable PlayerTextDraw menu library designed primarily for SA-MP
-	Android / mobile players (works on PC too). Provides two ready-to-use
-	interactive menus:
-	1. SelectMenu: title, info, <<< / >>> arrows, and 2 action buttons
-	2. EditMenu: title, info, X/Y/Z coordinate readout, X/Y/Z axis toggles,
-	   +/- controls, and 4 action buttons
+	DESCRIPCIÓN:
+	Sistema de menús clickeables para jugadores Android en SA-MP.
+	Autogestiona la creación y destrucción de todos sus TextDraws
+	(globales y por jugador) sin depender de ningún sistema externo.
+	Expone dos menús reutilizables (SelectMenu y EditMenu) con sus
+	propios callbacks, permitiendo usar constantes de botón en switch
+	en lugar de comparar IDs de textdraw directamente.
 
-	MAIN FEATURES:
-	- Lazy PlayerTextDraw creation (zero TD slots used when menu is closed)
-	- Automatic cleanup when switching menus or on OnPlayerDisconnect
-	- Zero external dependencies (requires only <a_samp>, no YSI required)
-	- Standard ALS hooks compatible with YSI (y_hooks) and other includes
-	- Built-in Latin character conversion for SA-MP TextDraws (pure ASCII source)
+	MENÚS DISPONIBLES:
 
-	BASIC CONFIGURATION:
+	1. SELECT MENU
+	   - Fondo global + 6 PlayerTextDraws por jugador
+	   - Navegación: BTN_SELECT_ATR (<<<) / BTN_SELECT_SIG (>>>)
+	   - Acciones:   BTN_SELECT_1 / BTN_SELECT_2
+	   - Texto:      Título + Info
+	   - Hook:       hook OnSelectMenuClick(playerid, buttonid, bool:cancelled) {}
+
+	2. EDIT MENU
+	   - Fondo global + 12 PlayerTextDraws por jugador
+	   - Ejes:       BTN_EDIT_X / BTN_EDIT_Y / BTN_EDIT_Z
+	   - Control:    BTN_EDIT_INC (+) / BTN_EDIT_DEC (-)
+	   - Acciones:   BTN_EDIT_1 / BTN_EDIT_2 / BTN_EDIT_3 / BTN_EDIT_4
+	   - Texto:      Título + Info + Coordenadas
+	   - Hook:       hook OnEditMenuClick(playerid, buttonid, bool:cancelled) {}
+
+	CICLO DE VIDA DE TEXTDRAWS:
+	- Globales:    creados en OnGameModeInit, destruidos en OnGameModeExit.
+	- Por jugador: creados en ShowSelectMenu / ShowEditMenu al abrir el menú,
+	  destruidos en HideSelectMenu / HideEditMenu al cerrarlo (o en OnPlayerDisconnect
+	  si el jugador se desconecta con el menú abierto). Los IDs solo se consumen
+	  mientras el menú está visible, liberándolos cuando no se usan.
+
+	EJEMPLO DE USO (SelectMenu):
 	```pawn
-	#define COLOR_SELECT_TD 0xB878D8FF // Cursor hover highlight color
-	#include <not_android_menu>
-	```
+	// Abrir menú
+	ShowSelectMenu(playerid);
+	SetSelectMenuTitle(playerid, "Comprando Auto~n~~y~Sultan");
+	SetSelectMenuInfo(playerid, "Precio: $15,000");
+	SetSelectMenuButton1(playerid, "~g~~h~Comprar");
+	SetSelectMenuButton2(playerid, "~r~~h~Salir");
 
-	USAGE EXAMPLE:
-	```pawn
-	ShowSelectMenu(playerid, "Vehicle Shop", "Infernus - $250,000");
-	SetSelectMenuButton1(playerid, "~g~~h~Buy");
-	SetSelectMenuButton2(playerid, "~r~~h~Exit");
-
-	public OnSelectMenuClick(playerid, buttonid, bool:cancelled)
+	// Hookear el callback con y_hooks (en cualquier .pwn del gamemode)
+	hook OnSelectMenuClick(playerid, buttonid, bool:cancelled)
 	{
 	    if(cancelled) { HideSelectMenu(playerid); return 1; }
-	    if(buttonid == BTN_SELECT_2) HideSelectMenu(playerid);
+	    switch(buttonid)
+	    {
+	        case BTN_SELECT_SIG: { ... }
+	        case BTN_SELECT_ATR: { ... }
+	        case BTN_SELECT_1:   { ... }
+	        case BTN_SELECT_2:   { ... }
+	    }
 	    return 1;
 	}
 	```
 
-	PUBLIC API:
-	- SelectMenu: ShowSelectMenu, HideSelectMenu, MouseSelectMenu,
-	              SetSelectMenuTitle, SetSelectMenuInfo,
-	              SetSelectMenuButton1, SetSelectMenuButton2
-	- EditMenu:   ShowEditMenu, HideEditMenu, MouseEditMenu,
-	              SetSelectEditTitle, SetSelectEditInfo, SetSelectEditCoord,
-	              SetSelectEditButton1..4, GetSelectEditAxis (alias GetSelectEditEje)
-	- State:      GetPlayerAndroidMenu(playerid) / AndroidMenuActive[playerid]
+	EJEMPLO DE USO (EditMenu):
+	```pawn
+	// Abrir menú
+	ShowEditMenu(playerid);
+	SetSelectEditTitle(playerid, "Editando Objeto");
+	SetSelectEditCoord(playerid, 1.0, 2.0, 3.0);
 
-	CALLBACKS:
-	- OnSelectMenuClick(playerid, buttonid, bool:cancelled)
-	- OnEditMenuClick(playerid, buttonid, bool:cancelled)
+	// Hookear el callback con y_hooks
+	hook OnEditMenuClick(playerid, buttonid, bool:cancelled)
+	{
+	    if(cancelled) { HideEditMenu(playerid); return 1; }
+	    switch(buttonid)
+	    {
+	        case BTN_EDIT_X:   { ... }
+	        case BTN_EDIT_Y:   { ... }
+	        case BTN_EDIT_Z:   { ... }
+	        case BTN_EDIT_INC: { ... }
+	        case BTN_EDIT_DEC: { ... }
+	        case BTN_EDIT_1:   { ... }
+	        case BTN_EDIT_2:   { ... }
+	        case BTN_EDIT_3:   { ... }
+	        case BTN_EDIT_4:   { ... }
+	    }
+	    return 1;
+	}
+	```
 
-	COMPATIBILITY:
-	- SA-MP 0.3.7 and open.mp
-	- Zero external dependencies (requires only <a_samp>)
+	NOTAS:
+	- El include hookea OnGameModeInit, OnGameModeExit, OnPlayerConnect,
+	  OnPlayerDisconnect, OnPlayerClickTextDraw y OnPlayerClickPlayerTextDraw
+	  via ALS. Ningún sistema externo necesita hookearlos para este sistema.
+	- cancelled=true se dispara cuando el jugador presiona ESC.
+	- El ID de menú activo se expone como AndroidMenuActive[playerid] (solo lectura).
+	- Múltiples sistemas pueden hookear OnSelectMenuClick / OnEditMenuClick
+	  simultáneamente gracias a y_hooks; cada uno valida su propio estado interno.
 
 	=====================================================
 */
@@ -66,10 +105,11 @@
 	#endinput
 #endif
 #define _not_android_menu_included
-
 #include <a_samp>
 
-//  Configuracion
+// NAMENU_HOOK_CALLBACKS supplies callbacks for y_hooks. NAMENU_USE_VA enables y_va formatting.
+
+//  Configuración 
 
 #if !defined ANDROID_MENU_SELECT_TDCOUNT
 	#define ANDROID_MENU_SELECT_TDCOUNT (6)
@@ -85,18 +125,18 @@
 	#define COLOR_SELECT_TD (0xB878D8FF)
 #endif
 
-//  Constantes de botones: SelectMenu
+//  Constantes de botones: SelectMenu 
 
 /*
-	Indices fijos de los PlayerTextDraws del SelectMenu.
+	Índices fijos de los PlayerTextDraws del SelectMenu.
 	Se usan como valores en switch(buttonid) en los callbacks.
 
-	[0] Titulo
+	[0] Título
 	[1] Info
-	[2] Boton <<< (ATR)
-	[3] Boton >>> (SIG)
-	[4] Boton 1
-	[5] Boton 2
+	[2] Botón <<< (ATR)
+	[3] Botón >>> (SIG)
+	[4] Botón 1
+	[5] Botón 2
 */
 #define BTN_SELECT_TITULO	(0)
 #define BTN_SELECT_INFO		(1)
@@ -105,24 +145,24 @@
 #define BTN_SELECT_1		(4)
 #define BTN_SELECT_2		(5)
 
-//  Constantes de botones: EditMenu
+//  Constantes de botones: EditMenu 
 
 /*
-	Indices fijos de los PlayerTextDraws del EditMenu.
+	Índices fijos de los PlayerTextDraws del EditMenu.
 	Se usan como valores en switch(buttonid) en los callbacks.
 
-	[0]  Titulo
+	[0]  Título
 	[1]  Info
 	[2]  Coordenadas (display, no clickeable)
-	[3]  Boton Eje X
-	[4]  Boton Eje Y
-	[5]  Boton Eje Z
-	[6]  Boton + (INC)
-	[7]  Boton - (DEC)
-	[8]  Boton 1
-	[9]  Boton 2
-	[10] Boton 3
-	[11] Boton 4
+	[3]  Botón Eje X
+	[4]  Botón Eje Y
+	[5]  Botón Eje Z
+	[6]  Botón + (INC)
+	[7]  Botón - (DEC)
+	[8]  Botón 1
+	[9]  Botón 2
+	[10] Botón 3
+	[11] Botón 4
 */
 #define BTN_EDIT_TITULO		(0)
 #define BTN_EDIT_INFO		(1)
@@ -137,15 +177,15 @@
 #define BTN_EDIT_3			(10)
 #define BTN_EDIT_4			(11)
 
-//  Identificadores de menu activo ?
+//  Identificadores de menú activo ?
 
 #define ANDROID_MENU_NONE		(0)
 #define ANDROID_MENU_SELECT		(1)
 #define ANDROID_MENU_EDIT		(2)
 
-//  Arrays internos
+//  Arrays internos 
 
-// TextDraws globales (fondo de cada menu, uno por tipo)
+// TextDraws globales (fondo de cada menú, uno por tipo)
 static
 	Text:NAMENU_GlobalTD_Select = Text:INVALID_TEXT_DRAW,
 	Text:NAMENU_GlobalTD_Edit   = Text:INVALID_TEXT_DRAW;
@@ -155,10 +195,10 @@ static
 	PlayerText:SELECT_MENU_TD[MAX_PLAYERS][ANDROID_MENU_SELECT_TDCOUNT],
 	PlayerText:EDIT_MENU_TD[MAX_PLAYERS][ANDROID_MENU_EDIT_TDCOUNT];
 
-// ID del menu activo por jugador (ANDROID_MENU_NONE / SELECT / EDIT)
+// ID del menú activo por jugador (ANDROID_MENU_NONE / SELECT / EDIT)
 static NAMENU_ActiveMenu[MAX_PLAYERS];
 
-// Macro de lectura publica del menu activo (solo lectura)
+// Macro de lectura pública del menú activo (solo lectura)
 #define AndroidMenuActive[%0]	NAMENU_ActiveMenu[%0]
 
 //  Macros de acceso interno a los TDs ?
@@ -166,52 +206,61 @@ static NAMENU_ActiveMenu[MAX_PLAYERS];
 #define _SMtd(%0,%1)	SELECT_MENU_TD[%0][%1]
 #define _EMtd(%0,%1)	EDIT_MENU_TD[%0][%1]
 
-//  Callbacks publicos (hookear con y_hooks en la gamemode)
+//  Callbacks públicos (hookear con y_hooks en la gamemode) 
 
 /*
 	OnSelectMenuClick
-	Se dispara cuando el jugador clickea un boton del SelectMenu
+	Se dispara cuando el jugador clickea un botón del SelectMenu
 	o presiona ESC con el SelectMenu activo.
 
-	Parametros:
+	Parámetros:
 		playerid  - ID del jugador
-		buttonid  - Constante BTN_SELECT_* del boton presionado (-1 si cancelled)
-		cancelled - true si el jugador presiono ESC
+		buttonid  - Constante BTN_SELECT_* del botón presionado (-1 si cancelled)
+		cancelled - true si el jugador presionó ESC
 
 	Hookear con y_hooks:
 		hook OnSelectMenuClick(playerid, buttonid, bool:cancelled) { ... }
 */
 forward OnSelectMenuClick(playerid, buttonid, bool:cancelled);
+#if defined NAMENU_HOOK_CALLBACKS
+public OnSelectMenuClick(playerid, buttonid, bool:cancelled)
+{
+	#pragma unused playerid, buttonid, cancelled
+	return 1;
+}
+#endif
 
 /*
 	OnEditMenuClick
-	Se dispara cuando el jugador clickea un boton del EditMenu
+	Se dispara cuando el jugador clickea un botón del EditMenu
 	o presiona ESC con el EditMenu activo.
 
-	Parametros:
+	Parámetros:
 		playerid  - ID del jugador
-		buttonid  - Constante BTN_EDIT_* del boton presionado (-1 si cancelled)
-		cancelled - true si el jugador presiono ESC
+		buttonid  - Constante BTN_EDIT_* del botón presionado (-1 si cancelled)
+		cancelled - true si el jugador presionó ESC
 
 	Hookear con y_hooks:
 		hook OnEditMenuClick(playerid, buttonid, bool:cancelled) { ... }
 */
 forward OnEditMenuClick(playerid, buttonid, bool:cancelled);
+#if defined NAMENU_HOOK_CALLBACKS
+public OnEditMenuClick(playerid, buttonid, bool:cancelled)
+{
+	#pragma unused playerid, buttonid, cancelled
+	return 1;
+}
+#endif
 
-//      _    _  ____   ____  _  __ _____
-//     | |  | |/ __ \ / __ \| |/ // ____|
-//     | |__| | |  | | |  | | ' /| (___
-//     |  __  | |  | | |  | |  <  \___ \
-//     | |  | | |__| | |__| | . \ ____) |
-//     |_|  |_|\____/ \____/|_|\_\_____/
-//
-//
+/**
+ * >>> COLOCA AQUÍ TU ARTE ASCII DE "Hooks and internal interface" <<<
+ */
 
-//  Funciones internas de creacion/destruccion ?
+//  Funciones internas de creación/destrucción ?
 
-// Crea los dos TextDraws globales que sirven de fondo para cada menu.
-// Llamado automaticamente desde OnGameModeInit.
-// No recibe parametros ni retorna valor util.
+// Crea los dos TextDraws globales que sirven de fondo para cada menú.
+// Llamado automáticamente desde OnGameModeInit.
+// No recibe parámetros ni retorna valor útil.
 static stock _NAMENU_CreateGlobalTDs()
 {
 	// Fondo SelectMenu
@@ -244,8 +293,8 @@ static stock _NAMENU_CreateGlobalTDs()
 }
 
 // Destruye los dos TextDraws globales y los marca como INVALID_TEXT_DRAW.
-// Llamado automaticamente desde OnGameModeExit.
-// No recibe parametros ni retorna valor util.
+// Llamado automáticamente desde OnGameModeExit.
+// No recibe parámetros ni retorna valor útil.
 static stock _NAMENU_DestroyGlobalTDs()
 {
 	if(NAMENU_GlobalTD_Select != Text:INVALID_TEXT_DRAW)
@@ -260,10 +309,10 @@ static stock _NAMENU_DestroyGlobalTDs()
 	}
 }
 
-// Crea todos los PlayerTextDraws del jugador para ambos menus (6 + 12 = 18 TDs).
+// Crea todos los PlayerTextDraws del jugador para ambos menús (6 + 12 = 18 TDs).
 // Los TDs quedan ocultos hasta que se llame ShowSelectMenu / ShowEditMenu.
-// Llamado automaticamente desde OnPlayerConnect.
-// Parametros:
+// Llamado automáticamente desde OnPlayerConnect.
+// Parámetros:
 //   playerid - ID del jugador
 static stock _SM_GetButtonIndex(playerid, PlayerText:clickedid)
 {
@@ -274,12 +323,12 @@ static stock _SM_GetButtonIndex(playerid, PlayerText:clickedid)
 	return -1;
 }
 
-// Traduce un PlayerText:clickedid al indice BTN_EDIT_* correspondiente.
+// Traduce un PlayerText:clickedid al índice BTN_EDIT_* correspondiente.
 // Itera los TDs del EditMenu del jugador buscando coincidencia.
-// Parametros:
+// Parámetros:
 //   playerid  - ID del jugador
 //   clickedid - PlayerText clickeado por el jugador
-// Retorna: indice BTN_EDIT_* (0 a ANDROID_MENU_EDIT_TDCOUNT-1), o -1 si no pertenece al EditMenu
+// Retorna: índice BTN_EDIT_* (0 a ANDROID_MENU_EDIT_TDCOUNT-1), o -1 si no pertenece al EditMenu
 static stock _EM_GetButtonIndex(playerid, PlayerText:clickedid)
 {
 	for(new i = 0; i < ANDROID_MENU_EDIT_TDCOUNT; i++)
@@ -289,7 +338,7 @@ static stock _EM_GetButtonIndex(playerid, PlayerText:clickedid)
 	return -1;
 }
 
-//  Hooks ALS
+//  Hooks ALS 
 
 public OnGameModeInit()
 {
@@ -333,7 +382,7 @@ public OnGameModeExit()
 
 public OnPlayerConnect(playerid)
 {
-	// Inicializar arrays a INVALID. Los TDs se crean al abrir el menu.
+	// Inicializar arrays a INVALID. Los TDs se crean al abrir el menú.
 	for(new i = 0; i < ANDROID_MENU_SELECT_TDCOUNT; i++)
 		SELECT_MENU_TD[playerid][i] = PlayerText:INVALID_TEXT_DRAW;
 	for(new i = 0; i < ANDROID_MENU_EDIT_TDCOUNT; i++)
@@ -358,7 +407,7 @@ public OnPlayerConnect(playerid)
 
 public OnPlayerDisconnect(playerid, reason)
 {
-	// Si el jugador se desconecta con un menu abierto, destruir sus TDs
+	// Si el jugador se desconecta con un menú abierto, destruir sus TDs
 	switch(NAMENU_ActiveMenu[playerid])
 	{
 		case ANDROID_MENU_SELECT: HideSelectMenu(playerid);
@@ -382,8 +431,8 @@ public OnPlayerDisconnect(playerid, reason)
 #endif
 
 // Captura ESC (INVALID_TEXT_DRAW) y despacha cancelled=true
-// al callback del menu activo en ese momento (Select o Edit).
-// Si no hay menu activo, pasa el evento al siguiente hook.
+// al callback del menú activo en ese momento (Select o Edit).
+// Si no hay menú activo, pasa el evento al siguiente hook.
 public OnPlayerClickTextDraw(playerid, Text:clickedid)
 {
 	if(clickedid == Text:INVALID_TEXT_DRAW)
@@ -419,9 +468,9 @@ public OnPlayerClickTextDraw(playerid, Text:clickedid)
 	forward NAMENU_OnPlayerClickTextDraw(playerid, Text:clickedid);
 #endif
 
-// Traduce el PlayerText:playertextid a un indice de boton (BTN_SELECT_* o BTN_EDIT_*)
-// y despacha cancelled=false al callback del menu activo.
-// Si el TD clickeado no pertenece al menu activo, pasa el evento al siguiente hook.
+// Traduce el PlayerText:playertextid a un índice de botón (BTN_SELECT_* o BTN_EDIT_*)
+// y despacha cancelled=false al callback del menú activo.
+// Si el TD clickeado no pertenece al menú activo, pasa el evento al siguiente hook.
 public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 {
 	switch(NAMENU_ActiveMenu[playerid])
@@ -431,8 +480,8 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 			new btn = _SM_GetButtonIndex(playerid, playertextid);
 			if(btn == -1)
 			{
-				#if defined NAMENU_OnPlayerClickPlayerTD
-					return NAMENU_OnPlayerClickPlayerTD(playerid, playertextid);
+				#if defined NAMENU_OnPlClickPlTD
+					return NAMENU_OnPlClickPlTD(playerid, playertextid);
 				#else
 					return 1;
 				#endif
@@ -445,8 +494,8 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 			new btn = _EM_GetButtonIndex(playerid, playertextid);
 			if(btn == -1)
 			{
-				#if defined NAMENU_OnPlayerClickPlayerTD
-					return NAMENU_OnPlayerClickPlayerTD(playerid, playertextid);
+				#if defined NAMENU_OnPlClickPlTD
+					return NAMENU_OnPlClickPlTD(playerid, playertextid);
 				#else
 					return 1;
 				#endif
@@ -456,8 +505,8 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 		}
 	}
 
-	#if defined NAMENU_OnPlayerClickPlayerTD
-		return NAMENU_OnPlayerClickPlayerTD(playerid, playertextid);
+	#if defined NAMENU_OnPlClickPlTD
+		return NAMENU_OnPlClickPlTD(playerid, playertextid);
 	#else
 		return 1;
 	#endif
@@ -467,28 +516,23 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 #else
 	#define _ALS_OnPlayerClickPlayerTD
 #endif
-#define OnPlayerClickPlayerTextDraw NAMENU_OnPlayerClickPlayerTD
-#if defined NAMENU_OnPlayerClickPlayerTD
-	forward NAMENU_OnPlayerClickPlayerTD(playerid, PlayerText:playertextid);
+#define OnPlayerClickPlayerTextDraw NAMENU_OnPlClickPlTD
+#if defined NAMENU_OnPlClickPlTD
+	forward NAMENU_OnPlClickPlTD(playerid, PlayerText:playertextid);
 #endif
 
-//      _____ _   _ _______ ______ _____  ______      _____ ______
-//     |_   _| \ | |__   __|  ____|  __ \|  ____/\   / ____|  ____|
-//       | | |  \| |  | |  | |__  | |__) | |__ /  \ | |    | |__
-//       | | | . ` |  | |  |  __| |  _  /|  __/ /\ \| |    |  __|
-//      _| |_| |\  |  | |  | |____| | \ \| | / ____ \ |____| |____
-//     |_____|_| \_|  |_|  |______|_|  \_\_|/_/    \_\_____|______|
-//
-//
+/**
+ * >>> COLOCA AQUÍ TU ARTE ASCII DE "Interface" <<<
+ */
 
-//  SELECT MENU: Funciones publicas
+//  SELECT MENU: Funciones públicas 
 
 /*
 	TextDrawFixedLatinoText
-	Convierte caracteres latinos (aeioun) a sus equivalentes en Windows-1252
-	para evitar problemas de visualizacion en dialogos de SA-MP.
+	Convierte caracteres latinos (áéíóúñ) a sus equivalentes en Windows-1252
+	para evitar problemas de visualización en diálogos de SA-MP.
 
-	Parametros:
+	Parámetros:
 		text[] - Texto a convertir
 
 	Retorna:
@@ -496,77 +540,83 @@ public OnPlayerClickPlayerTextDraw(playerid, PlayerText:playertextid)
 
 	Ejemplo:
 		new dialogtext[1024];
-		format(dialogtext, sizeof(dialogtext), "?Estas seguro de%s esto?", "\u00F3");
+		format(dialogtext, sizeof(dialogtext), "¿Estás seguro de%s esto?", "\u00F3");
 		TextDrawFixedLatinoText(dialogtext);
-		ShowPlayerDialog(playerid, 0, DIALOG_STYLE_MSGBOX, "Confirmacion", dialogtext, "Si", "No");
+		ShowPlayerDialog(playerid, 0, DIALOG_STYLE_MSGBOX, "Confirmación", dialogtext, "Sí", "No");
 */
 static stock TextDrawFixedLatinoText(const text[])
 {
-	new string[1024];
-	new len = strlen(text);
-	if(len >= sizeof(string)) len = sizeof(string) - 1;
-
-	for(new i = 0; i < len; i++)
+	new string[1024], size = min(strlen(text), 1023);
+	for(new i; i < size; i++)
 	{
-		switch(text[i] & 0xFF)
+		switch(text[i])
 		{
-			case 0xE0: string[i] = 151;
-			case 0xE1: string[i] = 152;
-			case 0xE2: string[i] = 153;
-			case 0xE4: string[i] = 154;
-			case 0xC0: string[i] = 128;
-			case 0xC1: string[i] = 129;
-			case 0xC2: string[i] = 130;
-			case 0xC4: string[i] = 131;
-			case 0xE8: string[i] = 157;
-			case 0xE9: string[i] = 158;
-			case 0xEA: string[i] = 159;
-			case 0xEB: string[i] = 160;
-			case 0xC8: string[i] = 134;
-			case 0xC9: string[i] = 135;
-			case 0xCA: string[i] = 136;
-			case 0xCB: string[i] = 137;
-			case 0xEC: string[i] = 161;
-			case 0xED: string[i] = 162;
-			case 0xEE: string[i] = 163;
-			case 0xEF: string[i] = 164;
-			case 0xCC: string[i] = 138;
-			case 0xCD: string[i] = 139;
-			case 0xCE: string[i] = 140;
-			case 0xCF: string[i] = 141;
-			case 0xF2: string[i] = 165;
-			case 0xF3: string[i] = 166;
-			case 0xF4: string[i] = 167;
-			case 0xF6: string[i] = 168;
-			case 0xD2: string[i] = 142;
-			case 0xD3: string[i] = 143;
-			case 0xD4: string[i] = 144;
-			case 0xD6: string[i] = 145;
-			case 0xF9: string[i] = 169;
-			case 0xFA: string[i] = 170;
-			case 0xFB: string[i] = 171;
-			case 0xFC: string[i] = 172;
-			case 0xD9: string[i] = 146;
-			case 0xDA: string[i] = 147;
-			case 0xDB: string[i] = 148;
-			case 0xDC: string[i] = 149;
-			case 0xF1: string[i] = 174;
-			case 0xD1: string[i] = 173;
-			case 0xBF: string[i] = 175;
-			case 0xA1: string[i] = 64;
-			default: string[i] = text[i];
+			case '\x25':			string[i] = 0x25;
+			case '\x26':			string[i] = 0x26;
+			case '\xa1':			string[i] = 0x40;
+			case '\xb0':			string[i] = 0x7C;
+			case '\xc0':			string[i] = 0x80;
+			case '\xc1':			string[i] = 0x81;
+			case '\xc2':			string[i] = 0x82;
+			case '\xc4',
+			     '\xc3':			string[i] = 0x83;
+			case '\xc7':			string[i] = 0x85;
+			case '\xc8':			string[i] = 0x86;
+			case '\xc9':			string[i] = 0x87;
+			case '\xca':			string[i] = 0x88;
+			case '\xcb':			string[i] = 0x89;
+			case '\xcc':			string[i] = 0x8A;
+			case '\xcd':			string[i] = 0x8B;
+			case '\xce':			string[i] = 0x8C;
+			case '\xcf':			string[i] = 0x8D;
+			case '\xd2':			string[i] = 0x8E;
+			case '\xd3':			string[i] = 0x8F;
+			case '\xd4':			string[i] = 0x90;
+			case '\xd6',
+			     '\xd5':			string[i] = 0x91;
+			case '\xd9':			string[i] = 0x92;
+			case '\xda':			string[i] = 0x93;
+			case '\xdb':			string[i] = 0x94;
+			case '\xdc':			string[i] = 0x95;
+			case '\xe0':			string[i] = 0x97;
+			case '\xe1':			string[i] = 0x98;
+			case '\xe2':			string[i] = 0x99;
+			case '\xe4',
+			     '\xe3':			string[i] = 0x9A;
+			case '\xe7':			string[i] = 0x9C;
+			case '\xe8':			string[i] = 0x9D;
+			case '\xe9':			string[i] = 0x9E;
+			case '\xea':			string[i] = 0x9F;
+			case '\xeb':			string[i] = 0xA0;
+			case '\xec':			string[i] = 0xA1;
+			case '\xed':			string[i] = 0xA2;
+			case '\xee':			string[i] = 0xA3;
+			case '\xef':			string[i] = 0xA4;
+			case '\xf2':			string[i] = 0xA5;
+			case '\xf3':			string[i] = 0xA6;
+			case '\xf4':			string[i] = 0xA7;
+			case '\xf6',
+			     '\xf5':			string[i] = 0xA8;
+			case '\xf9':			string[i] = 0xA9;
+			case '\xfa':			string[i] = 0xAA;
+			case '\xfb':			string[i] = 0xAB;
+			case '\xfc':			string[i] = 0xAC;
+			case '\xd1':			string[i] = 0xAD;
+			case '\xf1':			string[i] = 0xAE;
+			case '\xbf':			string[i] = 0xAF;
+			case '\x60':			string[i] = 0xB1;
+			default:				string[i] = text[i];
 		}
 	}
-	string[len] = EOS;
 	return string;
 }
 
 /*
 	MouseSelectMenu
-	Activa el modo clickeable (SelectTextDraw) y marca el SelectMenu como menu activo.
-	Util para re-activar el cursor sin volver a mostrar todos los TDs.
+	Activa el modo clickeable (SelectTextDraw) y marca el SelectMenu como menú activo.
+	Útil para re-activar el cursor sin volver a mostrar todos los TDs.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 
 	Retorna:
@@ -577,6 +627,7 @@ static stock TextDrawFixedLatinoText(const text[])
 */
 stock MouseSelectMenu(playerid)
 {
+	if(!IsPlayerConnected(playerid) || SELECT_MENU_TD[playerid][0] == PlayerText:INVALID_TEXT_DRAW) return false;
 	SelectTextDraw(playerid, COLOR_SELECT_TD);
 	NAMENU_ActiveMenu[playerid] = ANDROID_MENU_SELECT;
 	return true;
@@ -586,9 +637,9 @@ stock MouseSelectMenu(playerid)
 	ShowSelectMenu
 	Crea los PlayerTextDraws del SelectMenu para este jugador, los muestra
 	junto al fondo global y activa el cursor.
-	Los TDs se crean aqui para ahorrar IDs cuando el menu no esta activo.
+	Los TDs se crean aquí para ahorrar IDs cuando el menú no está activo.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 
 	Retorna:
@@ -602,8 +653,9 @@ stock MouseSelectMenu(playerid)
 stock ShowSelectMenu(playerid)
 {
 	if(!IsPlayerConnected(playerid)) return false;
-	if(NAMENU_ActiveMenu[playerid] == ANDROID_MENU_EDIT) HideEditMenu(playerid);
-	// Destruir si por alguna razon ya existian (seguridad)
+	if(NAMENU_ActiveMenu[playerid] == ANDROID_MENU_SELECT) return MouseSelectMenu(playerid);
+	if(NAMENU_ActiveMenu[playerid] != ANDROID_MENU_NONE) HideEditMenu(playerid);
+	// Destruir si por alguna razón ya existían (seguridad)
 	for(new i = 0; i < ANDROID_MENU_SELECT_TDCOUNT; i++)
 	{
 		if(SELECT_MENU_TD[playerid][i] != PlayerText:INVALID_TEXT_DRAW)
@@ -613,7 +665,7 @@ stock ShowSelectMenu(playerid)
 		}
 	}
 
-	// [0] Titulo
+	// [0] Título
 	SELECT_MENU_TD[playerid][0] = CreatePlayerTextDraw(playerid, 320.000, 300.000, "_");
 	PlayerTextDrawLetterSize(playerid, SELECT_MENU_TD[playerid][0], 0.250, 1.399);
 	PlayerTextDrawTextSize(playerid, SELECT_MENU_TD[playerid][0], 0.000, 175.000);
@@ -639,7 +691,7 @@ stock ShowSelectMenu(playerid)
 	PlayerTextDrawFont(playerid, SELECT_MENU_TD[playerid][1], 1);
 	PlayerTextDrawSetProportional(playerid, SELECT_MENU_TD[playerid][1], 1);
 
-	// [2] Boton <<< (ATR)
+	// [2] Botón <<< (ATR)
 	SELECT_MENU_TD[playerid][2] = CreatePlayerTextDraw(playerid, 275.000, 350.000, "<<<");
 	PlayerTextDrawLetterSize(playerid, SELECT_MENU_TD[playerid][2], 0.300, 1.500);
 	PlayerTextDrawTextSize(playerid, SELECT_MENU_TD[playerid][2], 13.000, 70.000);
@@ -654,7 +706,7 @@ stock ShowSelectMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, SELECT_MENU_TD[playerid][2], 1);
 	PlayerTextDrawSetSelectable(playerid, SELECT_MENU_TD[playerid][2], 1);
 
-	// [3] Boton >>> (SIG)
+	// [3] Botón >>> (SIG)
 	SELECT_MENU_TD[playerid][3] = CreatePlayerTextDraw(playerid, 365.000, 350.000, ">>>");
 	PlayerTextDrawLetterSize(playerid, SELECT_MENU_TD[playerid][3], 0.300, 1.500);
 	PlayerTextDrawTextSize(playerid, SELECT_MENU_TD[playerid][3], 13.000, 70.000);
@@ -669,8 +721,8 @@ stock ShowSelectMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, SELECT_MENU_TD[playerid][3], 1);
 	PlayerTextDrawSetSelectable(playerid, SELECT_MENU_TD[playerid][3], 1);
 
-	// [4] Boton 1
-	SELECT_MENU_TD[playerid][4] = CreatePlayerTextDraw(playerid, 275.000, 372.000, "~g~~h~Confirm");
+	// [4] Botón 1
+	SELECT_MENU_TD[playerid][4] = CreatePlayerTextDraw(playerid, 275.000, 372.000, "~g~~h~Comprar");
 	PlayerTextDrawLetterSize(playerid, SELECT_MENU_TD[playerid][4], 0.300, 1.500);
 	PlayerTextDrawTextSize(playerid, SELECT_MENU_TD[playerid][4], 13.000, 70.000);
 	PlayerTextDrawAlignment(playerid, SELECT_MENU_TD[playerid][4], 2);
@@ -684,8 +736,8 @@ stock ShowSelectMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, SELECT_MENU_TD[playerid][4], 1);
 	PlayerTextDrawSetSelectable(playerid, SELECT_MENU_TD[playerid][4], 1);
 
-	// [5] Boton 2
-	SELECT_MENU_TD[playerid][5] = CreatePlayerTextDraw(playerid, 365.000, 372.000, "~r~~h~Exit");
+	// [5] Botón 2
+	SELECT_MENU_TD[playerid][5] = CreatePlayerTextDraw(playerid, 365.000, 372.000, "~r~~h~Salir");
 	PlayerTextDrawLetterSize(playerid, SELECT_MENU_TD[playerid][5], 0.300, 1.500);
 	PlayerTextDrawTextSize(playerid, SELECT_MENU_TD[playerid][5], 13.000, 70.000);
 	PlayerTextDrawAlignment(playerid, SELECT_MENU_TD[playerid][5], 2);
@@ -710,9 +762,9 @@ stock ShowSelectMenu(playerid)
 	HideSelectMenu
 	Oculta el SelectMenu completo, destruye sus PlayerTextDraws
 	y cancela el modo clickeable. Los IDs quedan liberados hasta
-	la proxima llamada a ShowSelectMenu.
+	la próxima llamada a ShowSelectMenu.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 
 	Retorna:
@@ -723,6 +775,8 @@ stock ShowSelectMenu(playerid)
 */
 stock HideSelectMenu(playerid)
 {
+	if(playerid < 0 || playerid >= MAX_PLAYERS || NAMENU_ActiveMenu[playerid] != ANDROID_MENU_SELECT) return false;
+	NAMENU_ActiveMenu[playerid] = ANDROID_MENU_NONE;
 	TextDrawHideForPlayer(playerid, NAMENU_GlobalTD_Select);
 	for(new i = 0; i < ANDROID_MENU_SELECT_TDCOUNT; i++)
 	{
@@ -733,16 +787,16 @@ stock HideSelectMenu(playerid)
 		}
 	}
 	CancelSelectTextDraw(playerid);
-	NAMENU_ActiveMenu[playerid] = ANDROID_MENU_NONE;
+
 	return true;
 }
 
 /*
 	SetSelectMenuTitle
-	Cambia el texto del titulo del SelectMenu.
-	Soporta formato tipo printf y codigos de color SA-MP.
+	Cambia el texto del título del SelectMenu.
+	Soporta formato tipo printf y códigos de color SA-MP.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 		form[]   - Cadena de formato (soporta %d, %s, %f, ~r~, ~y~, ~n~, etc.)
 		va_args  - Argumentos variables para el formato
@@ -753,19 +807,30 @@ stock HideSelectMenu(playerid)
 	Ejemplo:
 		SetSelectMenuTitle(playerid, "Comprando Auto~n~~y~%s", nombreAuto);
 */
-stock SetSelectMenuTitle(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectMenuTitle(playerid, const form[], va_args<>)
+#else
+stock SetSelectMenuTitle(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _SMtd(playerid, BTN_SELECT_TITULO) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_TITULO), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_TITULO), TextDrawFixedLatinoText(string));
 	return true;
 }
 
 /*
 	SetSelectMenuInfo
-	Cambia el texto de informacion del SelectMenu.
-	Soporta formato tipo printf y codigos de color SA-MP.
+	Cambia el texto de información del SelectMenu.
+	Soporta formato tipo printf y códigos de color SA-MP.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 		form[]   - Cadena de formato
 		va_args  - Argumentos variables para el formato
@@ -776,52 +841,85 @@ stock SetSelectMenuTitle(playerid, const text[])
 	Ejemplo:
 		SetSelectMenuInfo(playerid, "Precio: $%d", precio);
 */
-stock SetSelectMenuInfo(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectMenuInfo(playerid, const form[], va_args<>)
+#else
+stock SetSelectMenuInfo(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _SMtd(playerid, BTN_SELECT_INFO) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_INFO), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_INFO), TextDrawFixedLatinoText(string));
 	return true;
 }
 
 /*
 	SetSelectMenuButton1 / SetSelectMenuButton2
-	Cambia el texto de los botones de accion del SelectMenu.
-	Soporta formato tipo printf y codigos de color SA-MP.
+	Cambia el texto de los botones de acción del SelectMenu.
+	Soporta formato tipo printf y códigos de color SA-MP.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
-		form[]   - Cadena de formato (maximo 16 chars)
+		form[]   - Cadena de formato (máximo 16 chars)
 		va_args  - Argumentos variables para el formato
 
 	Retorna:
 		true siempre
 
 	Ejemplo:
-		SetSelectMenuButton1(playerid, "~g~~h~Confirm");
-		SetSelectMenuButton2(playerid, "~r~~h~Exit");
+		SetSelectMenuButton1(playerid, "~g~~h~Comprar");
+		SetSelectMenuButton2(playerid, "~r~~h~Salir");
 */
-stock SetSelectMenuButton1(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectMenuButton1(playerid, const form[], va_args<>)
+#else
+stock SetSelectMenuButton1(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _SMtd(playerid, BTN_SELECT_1) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_1), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_1), TextDrawFixedLatinoText(string));
 	return true;
 }
 
-stock SetSelectMenuButton2(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectMenuButton2(playerid, const form[], va_args<>)
+#else
+stock SetSelectMenuButton2(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _SMtd(playerid, BTN_SELECT_2) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_2), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _SMtd(playerid, BTN_SELECT_2), TextDrawFixedLatinoText(string));
 	return true;
 }
 
-//  EDIT MENU: Funciones publicas ?
+//  EDIT MENU: Funciones públicas ?
 
 /*
 	MouseEditMenu
-	Activa el modo clickeable (SelectTextDraw) y marca el EditMenu como menu activo.
-	Util para re-activar el cursor sin volver a mostrar todos los TDs.
+	Activa el modo clickeable (SelectTextDraw) y marca el EditMenu como menú activo.
+	Útil para re-activar el cursor sin volver a mostrar todos los TDs.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 
 	Retorna:
@@ -832,6 +930,7 @@ stock SetSelectMenuButton2(playerid, const text[])
 */
 stock MouseEditMenu(playerid)
 {
+	if(!IsPlayerConnected(playerid) || EDIT_MENU_TD[playerid][0] == PlayerText:INVALID_TEXT_DRAW) return false;
 	SelectTextDraw(playerid, COLOR_SELECT_TD);
 	NAMENU_ActiveMenu[playerid] = ANDROID_MENU_EDIT;
 	return true;
@@ -841,9 +940,9 @@ stock MouseEditMenu(playerid)
 	ShowEditMenu
 	Crea los PlayerTextDraws del EditMenu para este jugador, los muestra
 	junto al fondo global y activa el cursor.
-	Los TDs se crean aqui para ahorrar IDs cuando el menu no esta activo.
+	Los TDs se crean aquí para ahorrar IDs cuando el menú no está activo.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 
 	Retorna:
@@ -857,8 +956,9 @@ stock MouseEditMenu(playerid)
 stock ShowEditMenu(playerid)
 {
 	if(!IsPlayerConnected(playerid)) return false;
-	if(NAMENU_ActiveMenu[playerid] == ANDROID_MENU_SELECT) HideSelectMenu(playerid);
-	// Destruir si por alguna razon ya existian (seguridad)
+	if(NAMENU_ActiveMenu[playerid] == ANDROID_MENU_EDIT) return MouseEditMenu(playerid);
+	if(NAMENU_ActiveMenu[playerid] != ANDROID_MENU_NONE) HideSelectMenu(playerid);
+	// Destruir si por alguna razón ya existían (seguridad)
 	for(new i = 0; i < ANDROID_MENU_EDIT_TDCOUNT; i++)
 	{
 		if(EDIT_MENU_TD[playerid][i] != PlayerText:INVALID_TEXT_DRAW)
@@ -868,7 +968,7 @@ stock ShowEditMenu(playerid)
 		}
 	}
 
-	// [0] Titulo
+	// [0] Título
 	EDIT_MENU_TD[playerid][0] = CreatePlayerTextDraw(playerid, 550.000, 220.000, "Ajustando Objeto~n~~y~---");
 	PlayerTextDrawLetterSize(playerid, EDIT_MENU_TD[playerid][0], 0.200, 1.100);
 	PlayerTextDrawTextSize(playerid, EDIT_MENU_TD[playerid][0], 0.000, 150.000);
@@ -984,8 +1084,8 @@ stock ShowEditMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, EDIT_MENU_TD[playerid][7], 1);
 	PlayerTextDrawSetSelectable(playerid, EDIT_MENU_TD[playerid][7], 1);
 
-	// [8] Boton 1
-	EDIT_MENU_TD[playerid][8] = CreatePlayerTextDraw(playerid, 515.000, 320.000, "Edit Rotation");
+	// [8] Botón 1
+	EDIT_MENU_TD[playerid][8] = CreatePlayerTextDraw(playerid, 515.000, 320.000, "Edit. Rotacion");
 	PlayerTextDrawLetterSize(playerid, EDIT_MENU_TD[playerid][8], 0.250, 1.299);
 	PlayerTextDrawTextSize(playerid, EDIT_MENU_TD[playerid][8], 11.000, 67.500);
 	PlayerTextDrawAlignment(playerid, EDIT_MENU_TD[playerid][8], 2);
@@ -999,8 +1099,8 @@ stock ShowEditMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, EDIT_MENU_TD[playerid][8], 1);
 	PlayerTextDrawSetSelectable(playerid, EDIT_MENU_TD[playerid][8], 1);
 
-	// [9] Boton 2
-	EDIT_MENU_TD[playerid][9] = CreatePlayerTextDraw(playerid, 597.500, 300.000, "Save");
+	// [9] Botón 2
+	EDIT_MENU_TD[playerid][9] = CreatePlayerTextDraw(playerid, 597.500, 300.000, "Guardar");
 	PlayerTextDrawLetterSize(playerid, EDIT_MENU_TD[playerid][9], 0.250, 1.299);
 	PlayerTextDrawTextSize(playerid, EDIT_MENU_TD[playerid][9], 11.000, 42.500);
 	PlayerTextDrawAlignment(playerid, EDIT_MENU_TD[playerid][9], 2);
@@ -1014,8 +1114,8 @@ stock ShowEditMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, EDIT_MENU_TD[playerid][9], 1);
 	PlayerTextDrawSetSelectable(playerid, EDIT_MENU_TD[playerid][9], 1);
 
-	// [10] Boton 3
-	EDIT_MENU_TD[playerid][10] = CreatePlayerTextDraw(playerid, 515.000, 300.000, "Camera");
+	// [10] Botón 3
+	EDIT_MENU_TD[playerid][10] = CreatePlayerTextDraw(playerid, 515.000, 300.000, "C. Camara");
 	PlayerTextDrawLetterSize(playerid, EDIT_MENU_TD[playerid][10], 0.250, 1.299);
 	PlayerTextDrawTextSize(playerid, EDIT_MENU_TD[playerid][10], 11.000, 67.500);
 	PlayerTextDrawAlignment(playerid, EDIT_MENU_TD[playerid][10], 2);
@@ -1029,7 +1129,7 @@ stock ShowEditMenu(playerid)
 	PlayerTextDrawSetProportional(playerid, EDIT_MENU_TD[playerid][10], 1);
 	PlayerTextDrawSetSelectable(playerid, EDIT_MENU_TD[playerid][10], 1);
 
-	// [11] Boton 4
+	// [11] Botón 4
 	EDIT_MENU_TD[playerid][11] = CreatePlayerTextDraw(playerid, 597.500, 320.000, "Salir");
 	PlayerTextDrawLetterSize(playerid, EDIT_MENU_TD[playerid][11], 0.250, 1.299);
 	PlayerTextDrawTextSize(playerid, EDIT_MENU_TD[playerid][11], 11.000, 42.500);
@@ -1055,9 +1155,9 @@ stock ShowEditMenu(playerid)
 	HideEditMenu
 	Oculta el EditMenu completo, destruye sus PlayerTextDraws
 	y cancela el modo clickeable. Los IDs quedan liberados hasta
-	la proxima llamada a ShowEditMenu.
+	la próxima llamada a ShowEditMenu.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 
 	Retorna:
@@ -1068,6 +1168,8 @@ stock ShowEditMenu(playerid)
 */
 stock HideEditMenu(playerid)
 {
+	if(playerid < 0 || playerid >= MAX_PLAYERS || NAMENU_ActiveMenu[playerid] != ANDROID_MENU_EDIT) return false;
+	NAMENU_ActiveMenu[playerid] = ANDROID_MENU_NONE;
 	TextDrawHideForPlayer(playerid, NAMENU_GlobalTD_Edit);
 	for(new i = 0; i < ANDROID_MENU_EDIT_TDCOUNT; i++)
 	{
@@ -1078,18 +1180,18 @@ stock HideEditMenu(playerid)
 		}
 	}
 	CancelSelectTextDraw(playerid);
-	NAMENU_ActiveMenu[playerid] = ANDROID_MENU_NONE;
+
 	return true;
 }
 
 /*
 	SetSelectEditTitle
-	Cambia el titulo del EditMenu.
-	Soporta formato tipo printf y codigos de color SA-MP.
+	Cambia el título del EditMenu.
+	Soporta formato tipo printf y códigos de color SA-MP.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
-		form[]   - Cadena de formato (maximo 64 chars)
+		form[]   - Cadena de formato (máximo 64 chars)
 		va_args  - Argumentos variables para el formato
 
 	Retorna:
@@ -1098,21 +1200,32 @@ stock HideEditMenu(playerid)
 	Ejemplo:
 		SetSelectEditTitle(playerid, "Editando: ~y~%s", nombreObjeto);
 */
-stock SetSelectEditTitle(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectEditTitle(playerid, const form[], va_args<>)
+#else
+stock SetSelectEditTitle(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_TITULO) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_TITULO), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_TITULO), TextDrawFixedLatinoText(string));
 	return true;
 }
 
 /*
 	SetSelectEditInfo
-	Cambia el texto de informacion del EditMenu.
-	Soporta formato tipo printf y codigos de color SA-MP.
+	Cambia el texto de información del EditMenu.
+	Soporta formato tipo printf y códigos de color SA-MP.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
-		form[]   - Cadena de formato (maximo 128 chars)
+		form[]   - Cadena de formato (máximo 128 chars)
 		va_args  - Argumentos variables para el formato
 
 	Retorna:
@@ -1121,10 +1234,21 @@ stock SetSelectEditTitle(playerid, const text[])
 	Ejemplo:
 		SetSelectEditInfo(playerid, "Editando: ~g~~h~Posicion ~w~- Eje: ~b~~h~X ~w~- Original: ~y~%.2f", valorOriginal);
 */
-stock SetSelectEditInfo(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectEditInfo(playerid, const form[], va_args<>)
+#else
+stock SetSelectEditInfo(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_INFO) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_INFO), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_INFO), TextDrawFixedLatinoText(string));
 	return true;
 }
 
@@ -1132,7 +1256,7 @@ stock SetSelectEditInfo(playerid, const text[])
 	SetSelectEditCoord
 	Actualiza el display de coordenadas X/Y/Z del EditMenu con colores por eje.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
 		Float:x  - Coordenada X (mostrada en azul)
 		Float:y  - Coordenada Y (mostrada en rojo)
@@ -1147,7 +1271,7 @@ stock SetSelectEditInfo(playerid, const text[])
 stock SetSelectEditCoord(playerid, Float:x, Float:y, Float:z)
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_COORD) == PlayerText:INVALID_TEXT_DRAW) return false;
-	new string[64];
+	new string[128];
 	format(string, sizeof(string), "~b~~h~X~w~: %.2f - ~r~~h~Y~w~: %.2f - ~g~~h~Z~w~: %.2f", x, y, z);
 	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_COORD), string);
 	return true;
@@ -1155,12 +1279,12 @@ stock SetSelectEditCoord(playerid, Float:x, Float:y, Float:z)
 
 /*
 	SetSelectEditButton1 / SetSelectEditButton2 / SetSelectEditButton3 / SetSelectEditButton4
-	Cambia el texto de los botones de accion del EditMenu y los muestra.
-	Soporta formato tipo printf y codigos de color SA-MP.
+	Cambia el texto de los botones de acción del EditMenu y los muestra.
+	Soporta formato tipo printf y códigos de color SA-MP.
 
-	Parametros:
+	Parámetros:
 		playerid - ID del jugador
-		form[]   - Cadena de formato (maximo 16 chars)
+		form[]   - Cadena de formato (máximo 16 chars)
 		va_args  - Argumentos variables para el formato
 
 	Retorna:
@@ -1172,48 +1296,92 @@ stock SetSelectEditCoord(playerid, Float:x, Float:y, Float:z)
 		SetSelectEditButton3(playerid, "Camara");
 		SetSelectEditButton4(playerid, "~r~Salir");
 */
-stock SetSelectEditButton1(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectEditButton1(playerid, const form[], va_args<>)
+#else
+stock SetSelectEditButton1(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_1) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_1), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_1), TextDrawFixedLatinoText(string));
 	PlayerTextDrawShow(playerid, _EMtd(playerid, BTN_EDIT_1));
 	return true;
 }
 
-stock SetSelectEditButton2(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectEditButton2(playerid, const form[], va_args<>)
+#else
+stock SetSelectEditButton2(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_2) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_2), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_2), TextDrawFixedLatinoText(string));
 	PlayerTextDrawShow(playerid, _EMtd(playerid, BTN_EDIT_2));
 	return true;
 }
 
-stock SetSelectEditButton3(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectEditButton3(playerid, const form[], va_args<>)
+#else
+stock SetSelectEditButton3(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_3) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_3), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_3), TextDrawFixedLatinoText(string));
 	PlayerTextDrawShow(playerid, _EMtd(playerid, BTN_EDIT_3));
 	return true;
 }
 
-stock SetSelectEditButton4(playerid, const text[])
+#if defined NAMENU_USE_VA
+stock SetSelectEditButton4(playerid, const form[], va_args<>)
+#else
+stock SetSelectEditButton4(playerid, const form[])
+#endif
 {
 	if(!IsPlayerConnected(playerid) || _EMtd(playerid, BTN_EDIT_4) == PlayerText:INVALID_TEXT_DRAW) return false;
-	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_4), TextDrawFixedLatinoText(text));
+	#if defined NAMENU_USE_VA
+		new string[256];
+		format(string, sizeof string, form, va_start<2>);
+	#else
+		new string[256];
+		strmid(string, form, 0, sizeof string - 1);
+	#endif
+	PlayerTextDrawSetString(playerid, _EMtd(playerid, BTN_EDIT_4), TextDrawFixedLatinoText(string));
 	PlayerTextDrawShow(playerid, _EMtd(playerid, BTN_EDIT_4));
 	return true;
 }
 
 /*
 	GetSelectEditEje
-	Retorna la cadena con el codigo de color SA-MP del eje solicitado.
+	Retorna la cadena con el código de color SA-MP del eje solicitado.
 
-	Parametros:
-		ejeid - Indice del eje: 0 = X (azul), 1 = Y (rojo), 2 = Z (verde)
+	Parámetros:
+		ejeid - Índice del eje: 0 = X (azul), 1 = Y (rojo), 2 = Z (verde)
 
 	Retorna:
-		String con el codigo de color y la letra del eje (ej: "~b~~h~X")
-		String vacio si ejeid esta fuera de rango
+		String con el código de color y la letra del eje (ej: "~b~~h~X")
+		String vacío si ejeid está fuera de rango
 
 	Ejemplo:
 		new eje[8];
